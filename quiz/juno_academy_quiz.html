@@ -636,28 +636,16 @@ function tryGate(){
   }
 }
 
-/* 管理者による手動措置（特定の社員番号のロックを解除）
-   PASS_OVERRIDE：合格済み扱い（「合格済」バッジ＋以降の章を解放）
-   OPEN_OVERRIDE：ロック解除のみ（バッジは付けない）
-   ※不要になったら該当行を削除するだけで元に戻せます */
-const PASS_OVERRIDE = { '047': ['ch2'], '022': ['ch2'], '050': ['ch2'] };
-const OPEN_OVERRIDE = { '047': ['ch3','ch4'], '022': ['ch3','ch4'], '050': ['ch3','ch4'] };
-
-/* 合格判定：手動措置＋社員番号別キー＋旧バージョン（社員番号なしキー）も引き継ぐ */
+/* 合格判定：社員番号別キー＋旧バージョン（社員番号なしキー）も引き継ぐ
+   ※章のロックは廃止したため、この判定は「合格済」バッジの表示だけに使用 */
 function chapterPassed(emp, key){
   if(!emp) return false;
-  if((PASS_OVERRIDE[emp]||[]).indexOf(key)>=0) return true;              // 手動：合格済み扱い
   if(localStorage.getItem('juno_quiz_pass_'+emp+'_'+key)==='1') return true;
-  // 旧版（社員番号なし・端末共通キー）で合格していた場合は引き継ぎ、以後は社員番号別で保持
   if(localStorage.getItem('juno_quiz_pass_'+key)==='1'){
     localStorage.setItem('juno_quiz_pass_'+emp+'_'+key,'1');
     return true;
   }
   return false;
-}
-/* 手動でロック解除する章か（バッジは付けない） */
-function chapterForceOpen(emp, key){
-  return !!emp && (OPEN_OVERRIDE[emp]||[]).indexOf(key)>=0;
 }
 
 /* ② 章リスト生成 */
@@ -670,16 +658,8 @@ function buildChapterList(){
     const c = CHAPTERS[key];
     const ready = c.questions.length>0;
     const passed = chapterPassed(emp, key);
-    // 順番ロック：最初の章は常に開放。以降は直前の章に（この社員番号で）合格していれば開放
-    let locked=false, prevNo='';
-    if(idx>0){
-      const prevKey=keys[idx-1];
-      prevNo=CHAPTERS[prevKey].no;
-      locked = !chapterPassed(emp, prevKey);
-    }
-    // 合格済みの章、または管理者措置で解除された章は開放（再受験可）
-    const forceOpen = chapterForceOpen(emp, key);
-    const openable = ready && (!locked || passed || forceOpen);
+    // ロック廃止：どの社員番号でも全章いつでも受けられる（合格章には「合格済」バッジのみ表示）
+    const openable = ready;
 
     const div = document.createElement('div');
     div.className='ch-item';
@@ -687,11 +667,9 @@ function buildChapterList(){
     div.style.cursor = openable ? 'pointer' : 'not-allowed';
 
     let small = c.desc + (ready ? (' ・'+c.questions.length+'問') : '');
-    if(locked && !passed && !forceOpen) small = '🔒 '+prevNo+'に合格すると受けられます';
 
     let badge='';
     if(passed) badge='<span class="ch-badge pass">合格済</span>';
-    else if(locked && !forceOpen) badge='<span class="ch-badge lock">ロック中</span>';
 
     div.innerHTML =
       '<div class="ch-num">'+c.no+'</div>'+
